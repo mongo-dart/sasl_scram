@@ -8,6 +8,7 @@ import 'package:saslprep/saslprep.dart';
 
 import '../../../sasl_scram_exception.dart';
 import '../../../utils/parsing.dart';
+import '../../../utils/pbkdf2.dart';
 import '../../../utils/sasl.dart';
 import '../../../utils/typed_data.dart';
 import '../../auth.dart';
@@ -92,6 +93,10 @@ class ClientFirst extends SaslStep {
 
   static Uint8List hi(
       String password, Uint8List salt, int iterations, Hash hash) {
+    if (hash == sha256) {
+      return pbkdf2HmacSha256(utf8.encode(password), salt, iterations);
+    }
+
     final hmac = crypto.Hmac(hash, utf8.encode(password));
 
     // salt + INT(1)

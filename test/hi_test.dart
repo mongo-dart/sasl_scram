@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:sasl_scram/sasl_scram.dart';
 import 'package:sasl_scram/src/client/scram/steps/client_completed.dart';
 import 'package:sasl_scram/src/client/scram/steps/client_first.dart';
+import 'package:sasl_scram/src/utils/pbkdf2.dart';
 import 'package:test/test.dart';
 
 String hex(List<int> bytes) =>
@@ -157,6 +158,26 @@ void main() {
         expect(salt, bytes(16));
       });
     }
+  });
+
+  group('pbkdf2HmacSha256', () {
+    test('test vector', () {
+      expect(
+          hex(pbkdf2HmacSha256(
+              utf8.encode('password'), utf8.encode('salt'), 2)),
+          'ae4d0c95af6b46d32d0adff928f06dd0'
+          '2a303f8ef3c251dfd6e2d85a95474c43');
+    });
+
+    test('accepts any list of bytes and does not modify it', () {
+      final password = List<int>.of(utf8.encode('pencil'));
+      final salt = List<int>.of(bytes(16));
+
+      expect(pbkdf2HmacSha256(password, salt, 100),
+          referenceHi('pencil', bytes(16), 100, sha256));
+      expect(password, utf8.encode('pencil'));
+      expect(salt, bytes(16));
+    });
   });
 
   group('xor', () {
