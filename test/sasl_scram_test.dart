@@ -14,6 +14,9 @@ import 'example_scram_sha1.dart';
 import 'example_scram_sha256.dart';
 import 'example_scram_sha256_simple.dart';
 
+String hex(List<int> bytes) =>
+    bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+
 void main() async {
   group('Scram Authentication', () {
     final scramExamples = [
@@ -101,6 +104,18 @@ void main() async {
     });
   });
   group('Static Methods', () {
+    test('computeHMAC', () {
+      // RFC 4231, test case 2. The first argument is the HMAC key and the
+      // second one is the message.
+      final ret = ClientFirst.computeHMAC(
+          Uint8List.fromList(utf8.encode('Jefe')),
+          'what do ya want for nothing?',
+          sha256);
+      expect(
+          hex(ret),
+          '5bdcc146bf60754e6a042426089575c7'
+          '5a003f089d2739839dec58b964ec3843');
+    });
     test('hi', () {
       var salt = [
         99,

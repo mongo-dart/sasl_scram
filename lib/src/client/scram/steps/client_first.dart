@@ -74,7 +74,6 @@ class ClientFirst extends SaslStep {
 
   static Uint8List computeHMAC(Uint8List data, String key, Hash hash) {
     final hmac = crypto.Hmac(hash, data);
-    hmac.convert(utf8.encode(key));
     return Uint8List.fromList(hmac.convert(utf8.encode(key)).bytes);
   }
 
