@@ -1,6 +1,5 @@
-// ignore_for_file: prefer_function_declarations_over_variables
-
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
@@ -9,6 +8,7 @@ import 'package:saslprep/saslprep.dart';
 
 import '../../../sasl_scram_exception.dart';
 import '../../../utils/parsing.dart';
+import '../../../utils/pbkdf2.dart';
 import '../../../utils/sasl.dart';
 import '../../../utils/typed_data.dart';
 import '../../auth.dart';
@@ -74,7 +74,6 @@ class ClientFirst extends SaslStep {
 
   static Uint8List computeHMAC(Uint8List data, String key, Hash hash) {
     final hmac = crypto.Hmac(hash, data);
-    hmac.convert(utf8.encode(key));
     return Uint8List.fromList(hmac.convert(utf8.encode(key)).bytes);
   }
 
@@ -83,36 +82,36 @@ class ClientFirst extends SaslStep {
   }
 
   static Uint8List xor(Uint8List a, Uint8List b) {
-    final result = <int>[];
+    final result = Uint8List(min(a.length, b.length));
 
-    if (a.length > b.length) {
-      for (var i = 0; i < b.length; i++) {
-        result.add(a[i] ^ b[i]);
-      }
-    } else {
-      for (var i = 0; i < a.length; i++) {
-        result.add(a[i] ^ b[i]);
-      }
+    for (var i = 0; i < result.length; i++) {
+      result[i] = a[i] ^ b[i];
     }
 
-    return Uint8List.fromList(result);
+    return result;
   }
 
   static Uint8List hi(
       String password, Uint8List salt, int iterations, Hash hash) {
-    final digest = (List<int> msg) {
-      final hmac = crypto.Hmac(hash, utf8.encode(password) /*  .codeUnits */);
-      return Uint8List.fromList(hmac.convert(msg).bytes);
-    };
+    if (hash == sha256) {
+      return pbkdf2HmacSha256(utf8.encode(password), salt, iterations);
+    }
 
-    final newSalt = Uint8List.fromList(List.from(salt)..addAll([0, 0, 0, 1]));
+    final hmac = crypto.Hmac(hash, utf8.encode(password));
 
-    var ui = digest(newSalt);
-    var u1 = ui;
+    // salt + INT(1)
+    final newSalt = Uint8List(salt.length + 4)
+      ..setAll(0, salt)
+      ..[salt.length + 3] = 1;
+
+    var u1 = hmac.convert(newSalt).bytes;
+    final ui = Uint8List.fromList(u1);
 
     for (var i = 0; i < iterations - 1; i++) {
-      u1 = digest(u1);
-      ui = xor(ui, u1);
+      u1 = hmac.convert(u1).bytes;
+      for (var j = 0; j < ui.length; j++) {
+        ui[j] ^= u1[j];
+      }
     }
 
     return ui;
